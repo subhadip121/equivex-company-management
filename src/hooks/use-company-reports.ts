@@ -12,6 +12,10 @@ import {
   downloadPledgeSharesExcel,
   downloadPledgeSharesPdf,
   downloadBenposeExcel,
+  downloadCategoryListingExcel,
+  downloadOnePercentOnDateExcel,
+  downloadOnePercentOnDatePdf,
+  downloadCategoryListingPdf,
   downloadBenposePdf,
   downloadSearchExcel,
   downloadSearchPdf,
@@ -33,6 +37,8 @@ import {
   fetchLockInShares,
   fetchPledgeShares,
   fetchBenpose,
+  fetchCategoryListing,
+  fetchOnePercentOnDate,
   fetchFolioDetails,
   fetchSearch,
   fetchShareHolding,
@@ -48,6 +54,8 @@ import {
   type DistributionRequest,
   type LockInRequest,
   type BenposeRequest,
+  type CategoryListingRequest,
+  type OnePercentOnDateRequest,
   type FolioDetailsRequest,
   type SearchRequest,
   type ShareHoldingRequest,
@@ -261,6 +269,44 @@ export function useFolioDetails(request: FolioDetailsRequest | null) {
     queryFn: () => fetchFolioDetails(request!),
     enabled: request !== null,
   })
+}
+
+export function useCategoryListing(request: CategoryListingRequest | null) {
+  return useQuery({
+    queryKey: queryKeys.categoryListing(
+      request?.date ?? "",
+      request?.page ?? 1,
+      request?.pageSize ?? 0,
+    ),
+    queryFn: () => fetchCategoryListing(request!),
+    enabled: request !== null,
+    placeholderData: keepPreviousData,
+  })
+}
+
+export function useDownloadCategoryListing() {
+  const excel = useMutation({ mutationFn: downloadCategoryListingExcel })
+  const pdf = useMutation({ mutationFn: downloadCategoryListingPdf })
+  return { excel, pdf }
+}
+
+export function useOnePercentOnDate(request: OnePercentOnDateRequest | null) {
+  return useQuery({
+    queryKey: queryKeys.onePercentOnDate(
+      request?.date ?? "",
+      request?.page ?? 1,
+      request?.pageSize ?? 0,
+    ),
+    queryFn: () => fetchOnePercentOnDate(request!),
+    enabled: request !== null,
+    placeholderData: keepPreviousData,
+  })
+}
+
+export function useDownloadOnePercentOnDate() {
+  const excel = useMutation({ mutationFn: downloadOnePercentOnDateExcel })
+  const pdf = useMutation({ mutationFn: downloadOnePercentOnDatePdf })
+  return { excel, pdf }
 }
 
 export function useCapitalAnalysis(request: CapitalAnalysisRequest | null) {

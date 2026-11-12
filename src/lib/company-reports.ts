@@ -4,6 +4,7 @@ import {
   Coins,
   Crown,
   FileBarChart,
+  ListTree,
   Handshake,
   Lock,
   PieChart,
@@ -48,6 +49,12 @@ export const REPORT_GROUPS: ReportGroup[] = [
         icon: FileBarChart,
       },
       {
+        slug: "shareholder-category-wise-listing",
+        title: "Shareholder Category wise listing",
+        description: "Shareholders listed under each category.",
+        icon: ListTree,
+      },
+      {
         slug: "consolidated-shareholding-pattern",
         title: "Consolidated Shareholding Pattern",
         description: "Pattern of holding by shareholder category.",
@@ -83,9 +90,15 @@ export const REPORT_GROUPS: ReportGroup[] = [
         icon: Crown,
       },
       {
-        slug: "shareholders-above-one-percent",
-        title: "List of Shareholders holding 1% and above Shares",
-        description: "Holders at or above the one percent threshold.",
+        slug: "one-percent-and-above-shareholders-holding",
+        title: "1% and above shareholders holding",
+        description: "Holders at or above one percent on a chosen date.",
+        icon: Percent,
+      },
+      {
+        slug: "movement-of-shareholders-above-one-percent",
+        title: "Movement of Shareholders holding 1% and above Shares",
+        description: "Buying and selling by holders at or above one percent.",
         icon: Percent,
       },
       {

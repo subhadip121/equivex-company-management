@@ -1,7 +1,6 @@
 import { endpoints } from "@/api/endpoints"
 import { http, setAuthToken } from "@/api/http"
 import { ApiError } from "@/lib/api-error"
-import { normalizeIsin } from "@/lib/isin"
 import type {
   AdminCredentials,
   AdminProfile,
@@ -102,15 +101,15 @@ export async function loginAdmin({ username, password }: AdminCredentials): Prom
   }
 }
 
-export async function loginCompany({ isin, password }: CompanyCredentials): Promise<Session> {
-  const normalized = normalizeIsin(isin)
+export async function loginCompany({ email, password }: CompanyCredentials): Promise<Session> {
+  const address = email.trim()
 
   const response = await http<LoginResponse>(endpoints.company.login, {
     method: "POST",
-    body: JSON.stringify({ company_isin: normalized, password }),
+    body: JSON.stringify({ email: address, password }),
   })
 
-  assertSuccess(response, "Incorrect ISIN number or password.")
+  assertSuccess(response, "Incorrect email or password.")
 
   const token = extractToken(response)
   setAuthToken(token)
@@ -120,11 +119,12 @@ export async function loginCompany({ isin, password }: CompanyCredentials): Prom
   return {
     token,
     user: {
-      id: String(details.id ?? normalized),
+      id: String(details.id ?? ""),
       role: "company",
-      isin: details.company_isin ?? normalized,
-      email: details.email ?? "",
-      name: details.company_name ?? normalized,
+      // The ISIN now comes only from the response, not from what was typed.
+      isin: details.company_isin ?? "",
+      email: details.email ?? address,
+      name: details.company_name ?? address,
       status: (details.status as "active" | "suspended" | "pending") ?? "active",
     },
   }

@@ -1378,6 +1378,296 @@ export async function fetchFolioDetails(
   }
 }
 
+// ---------------------------------------------------------------------------
+// Shareholder Category wise listing
+// ---------------------------------------------------------------------------
+
+export interface CategoryListingRequest {
+  companyId: number
+  date: string
+  page: number
+  pageSize: number
+}
+
+export interface CategoryListingRow {
+  srNo: number
+  /** Groups rows belonging to the same category. */
+  parentId: number
+  category: string
+  folio: string
+  name: string
+  shares: number
+  percentageCapital: number
+}
+
+export interface CategoryListingReport {
+  uploadDate: string
+  shareCapital: number
+  totalShares: number
+  totalPercentage: number
+  rows: CategoryListingRow[]
+  pagination: PaginationMeta
+}
+
+interface CategoryListingRaw {
+  uplod_date?: string
+  share_capital?: unknown
+  total_shares?: unknown
+  total_percentage?: unknown
+  report?: Array<{
+    sr_no?: unknown
+    parent_id?: unknown
+    category?: string
+    folio_dpid_clid?: string
+    shareholder_name?: string
+    shares?: unknown
+    percentage_capital?: unknown
+  }>
+  total_records?: unknown
+  total_items?: unknown
+  page?: unknown
+  page_size?: unknown
+  pagination?: {
+    page?: unknown
+    page_size?: unknown
+    total_records?: unknown
+    total_items?: unknown
+    total_pages?: unknown
+    has_next?: boolean
+    has_previous?: boolean
+  }
+}
+
+/** This endpoint spells the date `uplod_date`, like the consolidated report. */
+function toCategoryListingPayload(request: CategoryListingRequest, withPage: boolean) {
+  const payload: Record<string, unknown> = {
+    company_id: request.companyId,
+    uplod_date: toYmdDate(request.date),
+  }
+
+  // Exports return the whole set, so they carry no page.
+  if (withPage) {
+    payload.page = request.page
+    payload.page_size = request.pageSize
+  }
+
+  return payload
+}
+
+export async function fetchCategoryListing(
+  request: CategoryListingRequest,
+): Promise<CategoryListingReport> {
+  const response = await http<CategoryListingRaw>(endpoints.company.categoryListing, {
+    method: "POST",
+    body: JSON.stringify(toCategoryListingPayload(request, true)),
+  })
+
+  const rows = (response.report ?? []).map((row) => ({
+    srNo: toNumber(row.sr_no),
+    parentId: toNumber(row.parent_id),
+    category: String(row.category ?? ""),
+    folio: String(row.folio_dpid_clid ?? ""),
+    name: String(row.shareholder_name ?? ""),
+    shares: toNumber(row.shares),
+    percentageCapital: toNumber(row.percentage_capital),
+  }))
+
+  // Paging has arrived two ways across these endpoints: in a block, and as
+  // flat top-level fields. Both are accepted.
+  const block = response.pagination ?? {}
+  const page = toNumber(block.page ?? response.page) || request.page
+  const pageSize = toNumber(block.page_size ?? response.page_size) || request.pageSize
+  const totalRecords =
+    toNumber(
+      block.total_records ?? block.total_items ?? response.total_records ?? response.total_items,
+    ) || rows.length
+  const totalPages =
+    toNumber(block.total_pages) ||
+    (pageSize > 0 ? Math.max(1, Math.ceil(totalRecords / pageSize)) : 1)
+
+  return {
+    uploadDate: String(response.uplod_date ?? request.date),
+    shareCapital: toNumber(response.share_capital),
+    totalShares: toNumber(response.total_shares),
+    totalPercentage: toNumber(response.total_percentage),
+    rows,
+    pagination: {
+      page,
+      pageSize,
+      totalRecords,
+      totalPages,
+      // With no count returned, a full page implies there may be another.
+      hasNext: block.has_next ?? (totalPages > 1 ? page < totalPages : rows.length === pageSize),
+      hasPrevious: block.has_previous ?? page > 1,
+    },
+  }
+}
+
+/** The export endpoints return CSV, so the fallback name matches. */
+export function downloadCategoryListingExcel(request: CategoryListingRequest) {
+  return download(
+    endpoints.company.categoryListingExcel,
+    `shareholder-category-listing-${request.date}.csv`,
+    { method: "POST", body: toCategoryListingPayload(request, false) },
+  )
+}
+
+export function downloadCategoryListingPdf(request: CategoryListingRequest) {
+  return download(
+    endpoints.company.categoryListingPdf,
+    `shareholder-category-listing-${request.date}.pdf`,
+    { method: "POST", body: toCategoryListingPayload(request, false) },
+  )
+}
+
+// ---------------------------------------------------------------------------
+// 1% and above shareholders holding, on a single date
+// ---------------------------------------------------------------------------
+
+export interface OnePercentOnDateRequest {
+  companyId: number
+  date: string
+  page: number
+  pageSize: number
+}
+
+export interface OnePercentOnDateRow {
+  dpId: string
+  folioId: string
+  /** May read "Multiple Folio ID" when the holder has several. */
+  clientId: string
+  userName: string
+  pan: string
+  categoryCode: string
+  categoryName: string
+  folioCount: number
+  presentHolding: number
+  presentHoldingPercentage: number
+}
+
+export interface OnePercentOnDateReport {
+  currentDate: string
+  shareCapital: number
+  totalHolding: number
+  /** Spelled `total_equlty` on the wire. */
+  totalEquity: number
+  rows: OnePercentOnDateRow[]
+  pagination: PaginationMeta
+}
+
+interface OnePercentOnDateRaw {
+  current_date?: string
+  share_capital?: unknown
+  total_records?: unknown
+  total_present_holding?: unknown
+  total_equlty?: unknown
+  total_equity?: unknown
+  page?: unknown
+  page_size?: unknown
+  data?: Array<{
+    dp_id?: string
+    folio_id?: string
+    client_id?: string
+    user_name?: string
+    pan?: string
+    category_code?: string
+    category_name?: string
+    total_pan1?: unknown
+    present_holding?: unknown
+    present_holding_percentage?: unknown
+  }>
+  pagination?: {
+    page?: unknown
+    page_size?: unknown
+    total_records?: unknown
+    total_items?: unknown
+    total_pages?: unknown
+    has_next?: boolean
+    has_previous?: boolean
+  }
+}
+
+function toOnePercentOnDatePayload(request: OnePercentOnDateRequest, withPage: boolean) {
+  const payload: Record<string, unknown> = {
+    company_id: request.companyId,
+    current_date: toYmdDate(request.date),
+  }
+
+  // Exports return the whole set, so they carry no page.
+  if (withPage) {
+    payload.page = request.page
+    payload.page_size = request.pageSize
+  }
+
+  return payload
+}
+
+export async function fetchOnePercentOnDate(
+  request: OnePercentOnDateRequest,
+): Promise<OnePercentOnDateReport> {
+  const response = await http<OnePercentOnDateRaw>(endpoints.company.onePercentOnDate, {
+    method: "POST",
+    body: JSON.stringify(toOnePercentOnDatePayload(request, true)),
+  })
+
+  const rows = (response.data ?? []).map((row) => ({
+    dpId: text(row.dp_id),
+    folioId: text(row.folio_id),
+    clientId: text(row.client_id),
+    userName: text(row.user_name),
+    pan: text(row.pan),
+    categoryCode: text(row.category_code),
+    categoryName: text(row.category_name),
+    folioCount: toNumber(row.total_pan1),
+    presentHolding: toNumber(row.present_holding),
+    presentHoldingPercentage: toNumber(row.present_holding_percentage),
+  }))
+
+  // The count sits at the top level here; a pagination block is accepted
+  // too, in case this endpoint gains one.
+  const block = response.pagination ?? {}
+  const page = toNumber(block.page ?? response.page) || request.page
+  const pageSize = toNumber(block.page_size ?? response.page_size) || request.pageSize
+  const totalRecords =
+    toNumber(block.total_records ?? block.total_items ?? response.total_records) || rows.length
+  const totalPages =
+    toNumber(block.total_pages) ||
+    (pageSize > 0 ? Math.max(1, Math.ceil(totalRecords / pageSize)) : 1)
+
+  return {
+    currentDate: text(response.current_date) || request.date,
+    shareCapital: toNumber(response.share_capital),
+    totalHolding: toNumber(response.total_present_holding),
+    totalEquity: toNumber(response.total_equlty ?? response.total_equity),
+    rows,
+    pagination: {
+      page,
+      pageSize,
+      totalRecords,
+      totalPages,
+      hasNext: block.has_next ?? page < totalPages,
+      hasPrevious: block.has_previous ?? page > 1,
+    },
+  }
+}
+
+/** The export endpoints return CSV, so the fallback name matches. */
+export function downloadOnePercentOnDateExcel(request: OnePercentOnDateRequest) {
+  return download(
+    endpoints.company.onePercentOnDateExcel,
+    `one-percent-and-above-${request.date}.csv`,
+    { method: "POST", body: toOnePercentOnDatePayload(request, false) },
+  )
+}
+
+export function downloadOnePercentOnDatePdf(request: OnePercentOnDateRequest) {
+  return download(
+    endpoints.company.onePercentOnDatePdf,
+    `one-percent-and-above-${request.date}.pdf`,
+    { method: "POST", body: toOnePercentOnDatePayload(request, false) },
+  )
+}
+
 export interface CapitalAnalysisRequest {
   companyId: number
   date: string

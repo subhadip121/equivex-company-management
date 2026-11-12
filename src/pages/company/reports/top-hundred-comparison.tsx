@@ -203,7 +203,7 @@ export function TopHundredComparisonReport() {
             body="Pick two dates to compare and the categories to include, then get the results."
           />
         ) : report.isPending ? (
-          <ReportTableSkeleton columns={8} />
+          <ReportTableSkeleton columns={10} />
         ) : report.isError ? (
           <div className="p-4">
             <QueryError onRetry={() => void report.refetch()} />

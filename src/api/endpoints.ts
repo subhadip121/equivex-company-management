@@ -62,6 +62,17 @@ export const endpoints = {
     // Note the different word order on this one.
     searchPdf: "/company/reportView/reportSearchPdf/",
 
+    onePercentOnDate:
+      "/company/reportView/shareholdersHoldingOnePercentAndAboveSharesOfASelectiveDateReport/",
+    onePercentOnDateExcel:
+      "/company/reportView/shareholdersHoldingOnePercentAndAboveSharesOfASelectiveDateExcel/",
+    onePercentOnDatePdf:
+      "/company/reportView/shareholdersHoldingOnePercentAndAboveSharesOfASelectiveDatePDF/",
+
+    categoryListing: "/company/reportView/shareholderCategorywiseListingReport/",
+    categoryListingExcel: "/company/reportView/shareholderCategorywiseListingExcel/",
+    categoryListingPdf: "/company/reportView/shareholderCategorywiseListingPdf/",
+
     shareHolding: "/company/reportView/shareHoldingReport/",
     folioDetails: "/company/reportView/FolioDetails/",
     shareHoldingExcel: "/company/reportView/shareHoldingExcelExport/",

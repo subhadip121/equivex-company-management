@@ -66,7 +66,7 @@ export interface AdminCredentials {
 }
 
 export interface CompanyCredentials {
-  isin: string
+  email: string
   password: string
 }
 

@@ -53,6 +53,10 @@ export const queryKeys = {
     ] as const,
   benpose: (date: string, depositoryType: string, page: number, pageSize: number) =>
     ["company", "benpose", { date, depositoryType, page, pageSize }] as const,
+  onePercentOnDate: (date: string, page: number, pageSize: number) =>
+    ["company", "one-percent-on-date", { date, page, pageSize }] as const,
+  categoryListing: (date: string, page: number, pageSize: number) =>
+    ["company", "category-listing", { date, page, pageSize }] as const,
   folioDetails: (pan: string, date: string) =>
     ["company", "folio-details", { pan, date }] as const,
   search: (keyword: string, date: string, page: number, pageSize: number) =>

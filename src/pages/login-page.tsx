@@ -10,7 +10,7 @@ import { Label } from "@/components/ui/label"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { useAuth } from "@/hooks/use-auth"
 import { useAdminLogin, useCompanyLogin } from "@/hooks/use-login"
-import { isValidIsin, normalizeIsin } from "@/lib/isin"
+import { validateEmail } from "@/lib/validation"
 import type { UserRole } from "@/types"
 
 export function LoginPage() {
@@ -25,7 +25,7 @@ export function LoginPage() {
   const [tab, setTab] = useState<UserRole>(
     searchParams.get("type") === "admin" ? "admin" : "company",
   )
-  const [isin, setIsin] = useState("")
+  const [companyEmail, setCompanyEmail] = useState("")
   const [companyPassword, setCompanyPassword] = useState("")
   const [username, setUsername] = useState("")
   const [adminPassword, setAdminPassword] = useState("")
@@ -43,13 +43,14 @@ export function LoginPage() {
     event.preventDefault()
     setError(null)
 
-    if (!isValidIsin(isin)) {
-      setError("Enter a valid 12-character ISIN number, for example INE467B01029.")
+    const emailProblem = validateEmail(companyEmail)
+    if (emailProblem) {
+      setError(emailProblem)
       return
     }
 
     companyLogin.mutate(
-      { isin, password: companyPassword },
+      { email: companyEmail, password: companyPassword },
       {
         onSuccess: () => navigate("/dashboard", { replace: true }),
         onError: (mutationError) => setError(mutationError.message),
@@ -114,22 +115,18 @@ export function LoginPage() {
         <TabsContent value="company" className="mt-6">
           <form className="space-y-5" onSubmit={handleCompanySubmit} noValidate>
             <div className="space-y-2">
-              <Label htmlFor="isin">ISIN number</Label>
+              <Label htmlFor="company-email">Email address</Label>
               <Input
-                id="isin"
-                name="isin"
-                value={isin}
-                onChange={(event) => setIsin(normalizeIsin(event.target.value))}
-                placeholder="INE467B01029"
+                id="company-email"
+                name="email"
+                type="email"
+                value={companyEmail}
+                onChange={(event) => setCompanyEmail(event.target.value)}
+                placeholder="Email address"
                 autoComplete="username"
-                inputMode="text"
-                maxLength={12}
-                className="font-mono tracking-[0.14em] uppercase"
+                inputMode="email"
                 required
               />
-              <p className="text-xs text-muted-foreground">
-                12 characters, issued with your listing.
-              </p>
             </div>
 
             <PasswordField

@@ -60,6 +60,8 @@ export function TopHundredTable({
             the traded amounts between them. */}
         <TableRow>
           <TableHead rowSpan={2}>Shareholder</TableHead>
+          <TableHead rowSpan={2}>DPID</TableHead>
+          <TableHead rowSpan={2}>Client ID</TableHead>
           <TableHead rowSpan={2}>Category</TableHead>
           <TableHead colSpan={2} className="border-l text-center">
             As on {formatDayMonthYear(date2)}
@@ -86,9 +88,15 @@ export function TopHundredTable({
           <TableRow key={`${row.pan}-${row.clientId}-${index}`}>
             <TableCell className="max-w-56">
               <p className="truncate font-medium">{row.name || "—"}</p>
-              <p className="truncate font-mono text-xs text-muted-foreground">
-                {[row.dpId, row.clientId].filter(Boolean).join(" / ") || row.pan}
-              </p>
+              <p className="truncate font-mono text-xs text-muted-foreground">{row.pan}</p>
+            </TableCell>
+
+            {/* Physical holdings have no depository account, so both come back empty. */}
+            <TableCell className="font-mono text-xs whitespace-nowrap">
+              {row.dpId || "—"}
+            </TableCell>
+            <TableCell className="font-mono text-xs whitespace-nowrap">
+              {row.clientId || "—"}
             </TableCell>
 
             <TableCell className="max-w-48">
@@ -122,7 +130,7 @@ export function TopHundredTable({
 
       <TableFooter>
         <TableRow>
-          <TableCell colSpan={2}>Total</TableCell>
+          <TableCell colSpan={4}>Total</TableCell>
           <TableCell className="border-l text-right tabular-nums">
             {formatNumber(report.totals.holding1)}
           </TableCell>
