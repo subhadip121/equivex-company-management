@@ -42,10 +42,11 @@ export function CategoryListingTable({ report }: { report: CategoryListingReport
       <TableHeader>
         <TableRow>
           <TableHead className="w-14 text-right">Sr. No.</TableHead>
+          <TableHead>Category</TableHead>
           <TableHead>FolioNo/DPID-CLID</TableHead>
           <TableHead>Shareholder Name</TableHead>
           <TableHead className="text-right">Shares</TableHead>
-          <TableHead className="text-right">% of Capital</TableHead>
+          <TableHead className="text-right">Percentage Capital</TableHead>
         </TableRow>
       </TableHeader>
 
@@ -57,17 +58,20 @@ export function CategoryListingTable({ report }: { report: CategoryListingReport
 
           return (
             <Fragment key={`${row.parentId}-${row.folio}-${row.srNo}`}>
-              {startsCategory ? (
+              {/* {startsCategory ? (
                 <TableRow className="bg-muted/40 hover:bg-muted/40">
                   <TableCell colSpan={5} className="text-xs font-semibold tracking-wide uppercase">
                     {row.category || "Uncategorised"}
                   </TableCell>
                 </TableRow>
-              ) : null}
+              ) : null} */}
 
               <TableRow>
                 <TableCell className="text-right text-muted-foreground tabular-nums">
                   {row.srNo}
+                </TableCell>
+                <TableCell className="font-mono text-xs whitespace-nowrap text-xs text-muted-foreground">
+                  {row.category || "Uncategorised"}
                 </TableCell>
                 <TableCell className="font-mono text-xs whitespace-nowrap">
                   {row.folio || "—"}
