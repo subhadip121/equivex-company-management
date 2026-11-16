@@ -10,7 +10,10 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { formatDayMonthYear, formatNumber, formatPercent } from "@/lib/format"
-import type { TopHundredReport } from "@/api/company-reports"
+import {
+  MULTIPLE_FOLIO_LABEL,
+  type TopHundredReport,
+} from "@/api/company-reports"
 
 export function TopHundredSummary({
   report,
@@ -48,10 +51,12 @@ export function TopHundredTable({
   report,
   date1,
   date2,
+  onOpenFolios
 }: {
   report: TopHundredReport
   date1: string
-  date2: string
+  date2: string,
+  onOpenFolios: (pan: string) => void
 }) {
   return (
     <Table>
@@ -84,48 +89,67 @@ export function TopHundredTable({
       </TableHeader>
 
       <TableBody>
-        {report.rows.map((row, index) => (
-          <TableRow key={`${row.pan}-${row.clientId}-${index}`}>
-            <TableCell className="max-w-56">
-              <p className="truncate font-medium">{row.name || "—"}</p>
-              <p className="truncate font-mono text-xs text-muted-foreground">{row.pan}</p>
-            </TableCell>
+        {report.rows.map((row, index) => {
+          const hasManyFolios =
+            row.clientId.trim().toLowerCase() === MULTIPLE_FOLIO_LABEL.toLowerCase()
 
-            {/* Physical holdings have no depository account, so both come back empty. */}
-            <TableCell className="font-mono text-xs whitespace-nowrap">
-              {row.dpId || "—"}
-            </TableCell>
-            <TableCell className="font-mono text-xs whitespace-nowrap">
-              {row.clientId || "—"}
-            </TableCell>
+          return (
+            <TableRow key={`${row.pan}-${row.clientId}-${index}`}>
+              <TableCell className="max-w-56">
+                <p className="truncate font-medium">{row.name || "—"}</p>
+                {/* <p className="truncate font-mono text-xs text-muted-foreground">{row.pan}</p> */}
+              </TableCell>
 
-            <TableCell className="max-w-48">
-              {row.categoryCode ? (
-                <Badge variant="outline" className="mr-1.5 align-middle font-mono text-[10px]">
-                  {row.categoryCode}
-                </Badge>
-              ) : null}
-              <span className="text-xs text-muted-foreground">{row.categoryName}</span>
-            </TableCell>
+              <TableCell className="font-mono text-xs whitespace-nowrap">
+                {row.dpId || "—"}
+              </TableCell>
 
-            <TableCell className="border-l text-right tabular-nums">
-              {formatNumber(row.holding1)}
-            </TableCell>
-            <TableCell className="text-right tabular-nums">{formatPercent(row.equity1)}</TableCell>
+              <TableCell className="font-mono text-xs whitespace-nowrap">
+                {hasManyFolios ? (
+                  <button
+                    type="button"
+                    onClick={() => onOpenFolios(row.pan)}
+                    className="font-medium text-primary underline-offset-4 hover:underline"
+                  >
+                    {MULTIPLE_FOLIO_LABEL}
+                  </button>
+                ) : (
+                  row.clientId || "—"
+                )}
+              </TableCell>
 
-            <TableCell className="border-l text-right tabular-nums text-accent-green">
-              {row.buying ? formatNumber(row.buying) : "—"}
-            </TableCell>
-            <TableCell className="text-right tabular-nums text-destructive">
-              {row.selling ? formatNumber(row.selling) : "—"}
-            </TableCell>
+              <TableCell className="max-w-48">
+                {row.categoryCode ? (
+                  <Badge variant="outline" className="mr-1.5 align-middle font-mono text-[10px]">
+                    {row.categoryCode}
+                  </Badge>
+                ) : null}
+                <span className="text-xs text-muted-foreground">{row.categoryName}</span>
+              </TableCell>
 
-            <TableCell className="border-l text-right tabular-nums">
-              {formatNumber(row.holding2)}
-            </TableCell>
-            <TableCell className="text-right tabular-nums">{formatPercent(row.equity2)}</TableCell>
-          </TableRow>
-        ))}
+              <TableCell className="border-l text-right tabular-nums">
+                {formatNumber(row.holding1)}
+              </TableCell>
+              <TableCell className="text-right tabular-nums">
+                {formatPercent(row.equity1)}
+              </TableCell>
+
+              <TableCell className="border-l text-right tabular-nums text-accent-green">
+                {row.buying ? formatNumber(row.buying) : "—"}
+              </TableCell>
+              <TableCell className="text-right tabular-nums text-destructive">
+                {row.selling ? formatNumber(row.selling) : "—"}
+              </TableCell>
+
+              <TableCell className="border-l text-right tabular-nums">
+                {formatNumber(row.holding2)}
+              </TableCell>
+              <TableCell className="text-right tabular-nums">
+                {formatPercent(row.equity2)}
+              </TableCell>
+            </TableRow>
+          )
+        })}
       </TableBody>
 
       <TableFooter>

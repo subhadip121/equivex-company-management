@@ -29,6 +29,11 @@ import {
 import { PROMOTER_GROUP_CATEGORY } from "@/api/company-reports"
 import { QueryError } from "@/pages/shared/query-error"
 import type { CategoryGroup, TopHundredRequest } from "@/api/company-reports"
+import {
+  FolioDetailsDialog,
+  type FolioTarget,
+} from "@/components/report/folio-details-dialog"
+
 
 export function TopHundredComparisonReport() {
   const { user } = useAuth()
@@ -42,6 +47,8 @@ export function TopHundredComparisonReport() {
   const [chosenCategories, setChosenCategories] = useState<string[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [applied, setApplied] = useState<TopHundredRequest | null>(null)
+
+  const [folioTarget, setFolioTarget] = useState<FolioTarget | null>(null)
 
   // This endpoint accepts a combined promoter grouping as well as codes.
   const groups = useMemo<CategoryGroup[]>(
@@ -67,6 +74,7 @@ export function TopHundredComparisonReport() {
   const selectedCategories = chosenCategories ?? []
 
   const report = useTopHundredComparison(applied)
+
   const { excel, pdf } = useDownloadTopHundredComparison()
   const isDownloading = excel.isPending || pdf.isPending
 
@@ -173,6 +181,11 @@ export function TopHundredComparisonReport() {
         </CardContent>
       </Card>
 
+      <FolioDetailsDialog
+      target={folioTarget}
+      onClose={() => setFolioTarget(null)}
+    />
+
       {error ? (
         <Alert variant="destructive" className="mb-3">
           <AlertCircle className="size-4" />
@@ -209,7 +222,13 @@ export function TopHundredComparisonReport() {
             <QueryError onRetry={() => void report.refetch()} />
           </div>
         ) : report.data && report.data.rows.length > 0 ? (
-          <TopHundredTable report={report.data} date1={applied.date1} date2={applied.date2} />
+          <TopHundredTable report={report.data} date1={applied.date1} date2={applied.date2} onOpenFolios={(pan) =>
+          setFolioTarget({
+            companyId,
+            pan,
+            date: applied.date2,
+          })
+  } />
         ) : (
           <EmptyState
             title="No results"

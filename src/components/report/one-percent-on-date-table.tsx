@@ -50,13 +50,13 @@ export function OnePercentOnDateTable({
     <Table>
       <TableHeader>
         <TableRow>
-          <TableHead className="w-14 text-center">#</TableHead>
-          <TableHead>Shareholder Name</TableHead>
-          <TableHead>FolioNo/DPID-CLID</TableHead>
-          <TableHead>PAN</TableHead>
+          <TableHead className="w-14 text-center">Sr No</TableHead>
           <TableHead>Category</TableHead>
-          <TableHead className="text-right">Shares Held</TableHead>
-          <TableHead className="text-right">% To Equity</TableHead>
+          <TableHead>FolioNo/DPID-CLID</TableHead>
+          <TableHead>Shareholder Name</TableHead>
+          {/* <TableHead>PAN</TableHead> */}
+          <TableHead className="text-right">Shares</TableHead>
+          <TableHead className="text-right">Percentage Capital</TableHead>
         </TableRow>
       </TableHeader>
 
@@ -71,8 +71,13 @@ export function OnePercentOnDateTable({
                 {startIndex + index}
               </TableCell>
 
-              <TableCell className="max-w-sm whitespace-normal">
-                {row.userName || "—"}
+              <TableCell className="max-w-48">
+                {row.categoryCode ? (
+                  <Badge variant="outline" className="mr-1.5 align-middle font-mono text-[10px]">
+                    {row.categoryCode}
+                  </Badge>
+                ) : null}
+                <span className="text-xs text-muted-foreground">{row.categoryName}</span>
               </TableCell>
 
               <TableCell className="font-mono text-xs whitespace-nowrap">
@@ -90,18 +95,17 @@ export function OnePercentOnDateTable({
                 )}
               </TableCell>
 
-              <TableCell className="font-mono text-xs whitespace-nowrap">
-                {row.pan || "—"}
+              <TableCell className="max-w-sm whitespace-normal">
+                {row.userName || "—"}
               </TableCell>
 
-              <TableCell className="max-w-48">
-                {row.categoryCode ? (
-                  <Badge variant="outline" className="mr-1.5 align-middle font-mono text-[10px]">
-                    {row.categoryCode}
-                  </Badge>
-                ) : null}
-                <span className="text-xs text-muted-foreground">{row.categoryName}</span>
-              </TableCell>
+              
+
+              {/* <TableCell className="font-mono text-xs whitespace-nowrap">
+                {row.pan || "—"}
+              </TableCell> */}
+
+              
 
               <TableCell className="text-right tabular-nums">
                 {formatNumber(row.presentHolding)}
