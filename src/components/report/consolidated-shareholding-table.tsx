@@ -1,4 +1,3 @@
-import { Badge } from "@/components/ui/badge"
 import { Card, CardContent } from "@/components/ui/card"
 import {
   Table,
@@ -22,7 +21,7 @@ export function ConsolidatedShareholdingSummary({
     { label: "Share Capital", value: formatNumber(report.shareCapital) },
     { label: "No. of Holders", value: formatNumber(report.totalCases) },
     { label: "Total Shares", value: formatNumber(report.totalHolding) },
-    { label: "% To Equity", value: formatPercent(report.totalPercentage) },
+    { label: "% of share", value: formatPercent(report.totalPercentage) },
   ]
 
   // One divided strip rather than four cards, so the table stays high up.
@@ -51,23 +50,20 @@ export function ConsolidatedShareholdingTable({
         <TableRow>
           <TableHead>Category</TableHead>
           <TableHead className="text-right">No. of Holders</TableHead>
+          <TableHead className="text-right">% of shareholder</TableHead>
           <TableHead className="text-right">Total Shares</TableHead>
-          <TableHead className="text-right">% To Equity</TableHead>
+          <TableHead className="text-right">% of share</TableHead>
         </TableRow>
       </TableHeader>
 
       <TableBody>
-        {report.rows.map((row) => (
-          <TableRow key={row.code}>
-            {/* Code rides with the name, since the header is one column.
-                Some category names run very long, so this cell wraps. */}
-            <TableCell className="max-w-xl whitespace-normal">
-              <Badge variant="outline" className="mr-2 align-middle font-mono text-[10px]">
-                {row.code}
-              </Badge>
-              {row.name}
-            </TableCell>
+        {report.rows.map((row, index) => (
+          <TableRow key={row.code || row.name || index}>
+            <TableCell className="max-w-xl whitespace-normal">{row.name}</TableCell>
             <TableCell className="text-right tabular-nums">{formatNumber(row.cases)}</TableCell>
+            <TableCell className="text-right tabular-nums">
+              {formatPercent(row.shareholderPercentage)}
+            </TableCell>
             <TableCell className="text-right tabular-nums">{formatNumber(row.holding)}</TableCell>
             <TableCell className="text-right tabular-nums">
               {formatPercent(row.percentage)}
@@ -81,6 +77,9 @@ export function ConsolidatedShareholdingTable({
           <TableCell>Total</TableCell>
           <TableCell className="text-right tabular-nums">
             {formatNumber(report.totalCases)}
+          </TableCell>
+          <TableCell className="text-right tabular-nums">
+            {formatPercent(100)}
           </TableCell>
           <TableCell className="text-right tabular-nums">
             {formatNumber(report.totalHolding)}

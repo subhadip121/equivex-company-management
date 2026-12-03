@@ -23,7 +23,48 @@ type ColumnSpec = {
 
 function specFor(key: string): ColumnSpec {
   const known = SHARE_HOLDING_KEYS.find((column) => column.value === key)
-  return known ?? { value: key, label: humaniseKey(key) }
+  if (known) return known
+  if (key === "client_id" || key === "folio_dpid_clid") return { value: key, label: "Folio ID" }
+  if (key === "user_name" || key === "shareholder_name") return { value: key, label: "Holder name" }
+  if (key === "total_pan1") return { value: key, label: "Folio count", numeric: true }
+  if (key === "percentage_capital") return { value: key, label: "% To Equity", percentage: true }
+  return { value: key, label: humaniseKey(key) }
+}
+
+function getFieldValue(row: Record<string, unknown>, key: string): unknown {
+  const direct = row[key]
+  if (direct !== undefined && direct !== null && direct !== "") return direct
+
+  switch (key) {
+    case "folio_id":
+      return row.client_id ?? row.folio_dpid_clid
+    case "client_id":
+    case "folio_dpid_clid":
+      return row.folio_id
+    case "holder_name":
+      return row.shareholder_name ?? row.user_name
+    case "shareholder_name":
+    case "user_name":
+      return row.holder_name
+    case "pan1":
+      return row.pan ?? row.Pan1 ?? row.PAN1
+    case "pan":
+      return row.pan1 ?? row.Pan1 ?? row.PAN1
+    case "folio_count":
+      return row.total_pan1
+    case "total_pan1":
+      return row.folio_count
+    case "category":
+      return row.category_name
+    case "category_name":
+      return row.category
+    case "percentage":
+      return row.percentage_capital
+    case "percentage_capital":
+      return row.percentage
+    default:
+      return direct
+  }
 }
 
 export function ShareHoldingSummary({ report }: { report: ShareHoldingReport }) {
@@ -92,15 +133,17 @@ export function ShareHoldingTable({
         {report.rows.map((row, index) => (
           <TableRow key={index}>
             <TableCell className="text-right text-muted-foreground tabular-nums">
-              {startIndex + index}
+              {row.sr_no ? Number(row.sr_no) : startIndex + index}
             </TableCell>
             {columns.map((column) => {
-              const value = row[column.value]
+              const value = getFieldValue(row, column.value)
               // A folio of "Multiple Folio ID" means the holder has several,
               // so the cell opens them in a dialog. Matched loosely, so
               // stray spacing or casing from the API still counts.
               const isMultipleFolio =
-                column.value === "folio_id" &&
+                (column.value === "folio_id" ||
+                  column.value === "client_id" ||
+                  column.value === "folio_dpid_clid") &&
                 String(value ?? "")
                   .trim()
                   .toLowerCase() === MULTIPLE_FOLIO_LABEL.toLowerCase()

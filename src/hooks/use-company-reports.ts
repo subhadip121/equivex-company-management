@@ -277,6 +277,7 @@ export function useCategoryListing(request: CategoryListingRequest | null) {
       request?.date ?? "",
       request?.page ?? 1,
       request?.pageSize ?? 0,
+      request?.categories,
     ),
     queryFn: () => fetchCategoryListing(request!),
     enabled: request !== null,

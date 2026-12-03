@@ -25,6 +25,7 @@ export interface ConsolidatedShareholdingRow {
   holding: number
   /** Sent as a string, e.g. "0.08". */
   percentage: number
+  shareholderPercentage: number
 }
 
 export interface ConsolidatedShareholdingReport {
@@ -181,9 +182,11 @@ function toNumber(value: unknown) {
 interface ConsolidatedResponseRow {
   status?: string
   cat_name?: string
+  category?: string
   cases?: unknown
   holding?: unknown
   percentage?: unknown
+  shareholder_percentage?: unknown
 }
 
 export async function fetchConsolidatedShareholding(
@@ -199,18 +202,28 @@ export async function fetchConsolidatedShareholding(
   const source = (Array.isArray(body.report) ? body : ((body.data ?? body) as Record<string, unknown>))
   const rawRows = Array.isArray(source.report) ? source.report : unwrapList(source)
 
+  const totalCases = toNumber(source.total_cases)
+
   return {
     shareCapital: toNumber(source.share_capital),
-    totalCases: toNumber(source.total_cases),
+    totalCases,
     totalHolding: toNumber(source.total_holding),
     totalPercentage: toNumber(source.total_percentage),
-    rows: (rawRows as ConsolidatedResponseRow[]).map((row) => ({
-      code: String(row.status ?? ""),
-      name: String(row.cat_name ?? row.status ?? ""),
-      cases: toNumber(row.cases),
-      holding: toNumber(row.holding),
-      percentage: toNumber(row.percentage),
-    })),
+    rows: (rawRows as ConsolidatedResponseRow[]).map((row) => {
+      const cases = toNumber(row.cases)
+      const shareholderPct =
+        toNumber(row.shareholder_percentage) ||
+        (totalCases > 0 ? (cases * 100) / totalCases : toNumber(row.percentage))
+
+      return {
+        code: String(row.status ?? ""),
+        name: String(row.cat_name ?? row.category ?? row.status ?? ""),
+        cases,
+        holding: toNumber(row.holding),
+        percentage: toNumber(row.percentage),
+        shareholderPercentage: shareholderPct,
+      }
+    }),
   }
 }
 
@@ -823,13 +836,14 @@ export function downloadLockInSharesPdf(request: LockInRequest) {
  * in `keys` is silently dropped from the rows.
  */
 export const SHARE_HOLDING_KEYS = [
+  { value: "category", label: "Category" },
   { value: "folio_id", label: "Folio ID" },
   { value: "holder_name", label: "Holder name" },
   { value: "pan1", label: "PAN 1" },
-  { value: "pan2", label: "PAN 2" },
   { value: "shares", label: "Shares", numeric: true },
   { value: "percentage", label: "% To Equity", percentage: true },
   { value: "folio_count", label: "Folio count", numeric: true },
+  { value: "pan2", label: "PAN 2" },
   { value: "email", label: "Email" },
   { value: "phone", label: "Phone" },
   { value: "address1", label: "Address 1" },
@@ -843,6 +857,7 @@ export type ShareHoldingKey = (typeof SHARE_HOLDING_KEYS)[number]["value"]
 
 /** The columns the sample payload asks for. */
 export const DEFAULT_SHARE_HOLDING_KEYS: string[] = [
+  "category",
   "folio_id",
   "holder_name",
   "pan1",
@@ -877,9 +892,21 @@ export interface ShareHoldingReport {
 }
 
 interface ShareHoldingRaw {
+  status?: boolean
   data?: ReportRow[]
+  records?: ReportRow[]
   company_share_capital?: unknown
   range?: unknown
+  page?: unknown
+  page_size?: unknown
+  total_records?: unknown
+  summary?: {
+    share_capital?: unknown
+    total_records?: unknown
+    total_shares?: unknown
+    total_percentage?: unknown
+    categories_summary?: unknown
+  }
   totals?: { total_top_shares?: unknown; total_percentage?: unknown }
   pagination?: {
     page?: unknown
@@ -892,10 +919,14 @@ interface ShareHoldingRaw {
 }
 
 function toShareHoldingPayload(request: ShareHoldingRequest, isExport = false) {
+  const dateStr = request.dates[0] ? toYmdDate(request.dates[0]) : ""
   const payload: Record<string, unknown> = {
     company_id: request.companyId,
     record_dates: request.dates.map(toYmdDate),
+    date: dateStr,
+    upload_date: dateStr,
     categories: request.categories,
+    category: request.categories,
     range: request.range,
     page_size: request.pageSize,
     type: request.depositoryType,
@@ -915,19 +946,41 @@ export async function fetchShareHolding(
     body: JSON.stringify(toShareHoldingPayload(request)),
   })
 
+  const rawRows = response.data ?? response.records ?? []
+  const rows = rawRows.map((row) => ({
+    ...row,
+    folio_id: row.folio_id ?? row.client_id ?? row.folio_dpid_clid,
+    client_id: row.client_id ?? row.folio_id ?? row.folio_dpid_clid,
+    folio_dpid_clid: row.folio_dpid_clid ?? row.client_id ?? row.folio_id,
+    holder_name: row.holder_name ?? row.shareholder_name ?? row.user_name,
+    shareholder_name: row.shareholder_name ?? row.holder_name ?? row.user_name,
+    user_name: row.user_name ?? row.shareholder_name ?? row.holder_name,
+    pan1: row.pan1 ?? row.pan ?? row.Pan1,
+    pan: row.pan ?? row.pan1 ?? row.Pan1,
+    folio_count: row.folio_count ?? row.total_pan1,
+    total_pan1: row.total_pan1 ?? row.folio_count,
+    shares: row.shares,
+    percentage: row.percentage ?? row.percentage_capital,
+    percentage_capital: row.percentage_capital ?? row.percentage,
+    category: row.category ?? row.category_name,
+    category_name: row.category_name ?? row.category,
+  }))
+
   const pagination = response.pagination ?? {}
-  const page = toNumber(pagination.page) || request.page
-  const pageSize = toNumber(pagination.page_size) || request.pageSize
-  const totalRecords = toNumber(pagination.total_records)
+  const page = toNumber(pagination.page ?? response.page) || request.page
+  const pageSize = toNumber(pagination.page_size ?? response.page_size) || request.pageSize
+  const totalRecords = toNumber(
+    pagination.total_records ?? response.total_records ?? response.summary?.total_records,
+  )
   const totalPages =
     toNumber(pagination.total_pages) || (pageSize > 0 ? Math.ceil(totalRecords / pageSize) : 1)
 
   return {
-    rows: response.data ?? [],
-    shareCapital: toNumber(response.company_share_capital),
+    rows,
+    shareCapital: toNumber(response.company_share_capital ?? response.summary?.share_capital),
     range: toNumber(response.range) || request.range,
-    totalTopShares: toNumber(response.totals?.total_top_shares),
-    totalPercentage: toNumber(response.totals?.total_percentage),
+    totalTopShares: toNumber(response.totals?.total_top_shares ?? response.summary?.total_shares),
+    totalPercentage: toNumber(response.totals?.total_percentage ?? response.summary?.total_percentage),
     pagination: {
       page,
       pageSize,
@@ -941,14 +994,16 @@ export async function fetchShareHolding(
 
 /** The export endpoint returns CSV, so the fallback name matches. */
 export function downloadShareHoldingExcel(request: ShareHoldingRequest) {
-  return download(endpoints.company.shareHoldingExcel, `share-holding-${request.dates[0]}.csv`, {
+  const dateStr = request.dates[0] ? toYmdDate(request.dates[0]) : "report"
+  return download(endpoints.company.shareHoldingExcel, `share-holding-${dateStr}.csv`, {
     method: "POST",
     body: toShareHoldingPayload(request, true),
   })
 }
 
 export function downloadShareHoldingPdf(request: ShareHoldingRequest) {
-  return download(endpoints.company.shareHoldingPdf, `share-holding-${request.dates[0]}.pdf`, {
+  const dateStr = request.dates[0] ? toYmdDate(request.dates[0]) : "report"
+  return download(endpoints.company.shareHoldingPdf, `share-holding-${dateStr}.pdf`, {
     method: "POST",
     body: toShareHoldingPayload(request, true),
   })
@@ -1385,19 +1440,49 @@ export async function fetchFolioDetails(
 export interface CategoryListingRequest {
   companyId: number
   date: string
+  categories?: string[]
   page: number
   pageSize: number
 }
 
+export interface CategorySummaryItem {
+  category: string
+  categoryName: string
+  holders: number
+  shares: number
+  percentage: number
+}
+
+export interface CategoryListingSummaryMeta {
+  companyId?: number
+  companyCode?: string
+  companyName?: string
+  companyIsin?: string
+  shareCapital: number
+  reportDate: string
+  totalRecords: number
+  totalShares: number
+  totalPercentage: number
+  categoriesSummary: CategorySummaryItem[]
+}
+
 export interface CategoryListingRow {
   srNo: number
-  /** Groups rows belonging to the same category. */
-  parentId: number
   category: string
+  categoryName: string
+  categoryCode: string
+  clientId: string
   folio: string
+  folioDpidClid: string
+  userName: string
   name: string
+  pan: string
+  totalPan1: number
   shares: number
+  percentage: number
   percentageCapital: number
+  /** Groups rows belonging to the same category. */
+  parentId?: number
 }
 
 export interface CategoryListingReport {
@@ -1405,6 +1490,9 @@ export interface CategoryListingReport {
   shareCapital: number
   totalShares: number
   totalPercentage: number
+  totalRecords: number
+  summary?: CategoryListingSummaryMeta
+  categoriesSummary: CategorySummaryItem[]
   rows: CategoryListingRow[]
   pagination: PaginationMeta
 }
@@ -1414,19 +1502,45 @@ interface CategoryListingRaw {
   share_capital?: unknown
   total_shares?: unknown
   total_percentage?: unknown
+  records?: Array<Record<string, unknown>>
   report?: Array<{
     sr_no?: unknown
     parent_id?: unknown
     category?: string
+    category_name?: string
+    category_code?: string
+    client_id?: string
     folio_dpid_clid?: string
+    user_name?: string
     shareholder_name?: string
+    pan?: string
+    total_pan1?: unknown
     shares?: unknown
+    percentage?: unknown
     percentage_capital?: unknown
   }>
   total_records?: unknown
   total_items?: unknown
   page?: unknown
   page_size?: unknown
+  summary?: {
+    company_id?: unknown
+    company_code?: string
+    company_name?: string
+    company_isin?: string
+    share_capital?: unknown
+    report_date?: string
+    total_records?: unknown
+    total_shares?: unknown
+    total_percentage?: unknown
+    categories_summary?: Array<{
+      category?: string
+      category_name?: string
+      holders?: unknown
+      shares?: unknown
+      percentage?: unknown
+    }>
+  }
   pagination?: {
     page?: unknown
     page_size?: unknown
@@ -1438,11 +1552,19 @@ interface CategoryListingRaw {
   }
 }
 
-/** This endpoint spells the date `uplod_date`, like the consolidated report. */
+/** This endpoint accepts date under uplod_date, upload_date, and date. */
 function toCategoryListingPayload(request: CategoryListingRequest, withPage: boolean) {
+  const dateStr = toYmdDate(request.date)
   const payload: Record<string, unknown> = {
     company_id: request.companyId,
-    uplod_date: toYmdDate(request.date),
+    uplod_date: dateStr,
+    upload_date: dateStr,
+    date: dateStr,
+  }
+
+  if (request.categories && request.categories.length > 0) {
+    payload.categories = request.categories
+    payload.category = request.categories
   }
 
   // Exports return the whole set, so they carry no page.
@@ -1462,15 +1584,39 @@ export async function fetchCategoryListing(
     body: JSON.stringify(toCategoryListingPayload(request, true)),
   })
 
-  const rows = (response.report ?? []).map((row) => ({
+  const rawRows = (response.records ?? response.report ?? []) as Array<Record<string, unknown>>
+  const rows: CategoryListingRow[] = rawRows.map((row) => ({
     srNo: toNumber(row.sr_no),
-    parentId: toNumber(row.parent_id),
-    category: String(row.category ?? ""),
-    folio: String(row.folio_dpid_clid ?? ""),
-    name: String(row.shareholder_name ?? ""),
+    category: String(row.category ?? row.category_name ?? ""),
+    categoryName: String(row.category_name ?? row.category ?? ""),
+    categoryCode: String(row.category_code ?? ""),
+    clientId: String(row.client_id ?? row.folio_dpid_clid ?? ""),
+    folio: String(row.folio_dpid_clid ?? row.client_id ?? ""),
+    folioDpidClid: String(row.folio_dpid_clid ?? row.client_id ?? ""),
+    userName: String(row.user_name ?? row.shareholder_name ?? ""),
+    name: String(row.shareholder_name ?? row.user_name ?? ""),
+    pan: String(row.pan ?? ""),
+    totalPan1: toNumber(row.total_pan1) || 1,
     shares: toNumber(row.shares),
-    percentageCapital: toNumber(row.percentage_capital),
+    percentage: toNumber(row.percentage ?? row.percentage_capital),
+    percentageCapital: toNumber(row.percentage_capital ?? row.percentage),
+    parentId: toNumber(row.parent_id),
   }))
+
+  const rawSummary = response.summary ?? {}
+  const rawCats = (rawSummary.categories_summary ?? []) as Array<Record<string, unknown>>
+  const categoriesSummary: CategorySummaryItem[] = rawCats.map((cat) => ({
+    category: String(cat.category ?? cat.category_name ?? ""),
+    categoryName: String(cat.category_name ?? cat.category ?? ""),
+    holders: toNumber(cat.holders),
+    shares: toNumber(cat.shares),
+    percentage: toNumber(cat.percentage),
+  }))
+
+  const shareCapital = toNumber(rawSummary.share_capital ?? response.share_capital)
+  const totalShares = toNumber(rawSummary.total_shares ?? response.total_shares)
+  const totalPercentage = toNumber(rawSummary.total_percentage ?? response.total_percentage)
+  const uploadDate = String(rawSummary.report_date ?? response.uplod_date ?? request.date)
 
   // Paging has arrived two ways across these endpoints: in a block, and as
   // flat top-level fields. Both are accepted.
@@ -1479,17 +1625,37 @@ export async function fetchCategoryListing(
   const pageSize = toNumber(block.page_size ?? response.page_size) || request.pageSize
   const totalRecords =
     toNumber(
-      block.total_records ?? block.total_items ?? response.total_records ?? response.total_items,
+      block.total_records ??
+        block.total_items ??
+        rawSummary.total_records ??
+        response.total_records ??
+        response.total_items,
     ) || rows.length
   const totalPages =
     toNumber(block.total_pages) ||
     (pageSize > 0 ? Math.max(1, Math.ceil(totalRecords / pageSize)) : 1)
 
+  const summaryMeta: CategoryListingSummaryMeta = {
+    companyId: toNumber(rawSummary.company_id),
+    companyCode: rawSummary.company_code,
+    companyName: rawSummary.company_name,
+    companyIsin: rawSummary.company_isin,
+    shareCapital,
+    reportDate: uploadDate,
+    totalRecords,
+    totalShares,
+    totalPercentage,
+    categoriesSummary,
+  }
+
   return {
-    uploadDate: String(response.uplod_date ?? request.date),
-    shareCapital: toNumber(response.share_capital),
-    totalShares: toNumber(response.total_shares),
-    totalPercentage: toNumber(response.total_percentage),
+    uploadDate,
+    shareCapital,
+    totalShares,
+    totalPercentage,
+    totalRecords,
+    summary: summaryMeta,
+    categoriesSummary,
     rows,
     pagination: {
       page,
@@ -1503,19 +1669,21 @@ export async function fetchCategoryListing(
   }
 }
 
-/** The export endpoints return CSV, so the fallback name matches. */
+/** The Excel export endpoint returns an OpenXML spreadsheet (.xlsx). */
 export function downloadCategoryListingExcel(request: CategoryListingRequest) {
+  const dateStr = toYmdDate(request.date) || "report"
   return download(
     endpoints.company.categoryListingExcel,
-    `shareholder-category-listing-${request.date}.csv`,
+    `shareholder-category-listing-${dateStr}.xlsx`,
     { method: "POST", body: toCategoryListingPayload(request, false) },
   )
 }
 
 export function downloadCategoryListingPdf(request: CategoryListingRequest) {
+  const dateStr = toYmdDate(request.date) || "report"
   return download(
     endpoints.company.categoryListingPdf,
-    `shareholder-category-listing-${request.date}.pdf`,
+    `shareholder-category-listing-${dateStr}.pdf`,
     { method: "POST", body: toCategoryListingPayload(request, false) },
   )
 }

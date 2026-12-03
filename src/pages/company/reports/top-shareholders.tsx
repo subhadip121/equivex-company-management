@@ -2,6 +2,10 @@ import { useState } from "react"
 import { FileDown, FileSpreadsheet, Filter, Loader2, TableIcon } from "lucide-react"
 import { toast } from "sonner"
 import { PaginationBar } from "@/components/layout/pagination-bar"
+import {
+  FolioDetailsDialog,
+  type FolioTarget,
+} from "@/components/report/folio-details-dialog"
 import { ReportTableSkeleton } from "@/components/report/report-data-table"
 import {
   TopShareholdersSummary,
@@ -39,6 +43,7 @@ export function TopShareholdersReport() {
   const [chosenDate, setChosenDate] = useState<string | null>(null)
   const [range, setRange] = useState<number>(100)
   const [applied, setApplied] = useState<TopShareholdersRequest | null>(null)
+  const [folioTarget, setFolioTarget] = useState<FolioTarget | null>(null)
 
   const date = chosenDate ?? dates.data?.[0]?.value ?? ""
 
@@ -201,7 +206,15 @@ export function TopShareholdersReport() {
           </div>
         ) : report.data && report.data.rows.length > 0 ? (
           <>
-            <TopShareholdersTable report={report.data} startIndex={startIndex} />
+            <TopShareholdersTable
+              report={report.data}
+              startIndex={startIndex}
+              onOpenFolios={(pan) => {
+                if (applied) {
+                  setFolioTarget({ companyId, pan, date: applied.date })
+                }
+              }}
+            />
             <PaginationBar
               page={report.data.pagination.page}
               pageSize={report.data.pagination.pageSize}
@@ -218,6 +231,8 @@ export function TopShareholdersReport() {
           />
         )}
       </Card>
+
+      <FolioDetailsDialog target={folioTarget} onClose={() => setFolioTarget(null)} />
     </>
   )
 }

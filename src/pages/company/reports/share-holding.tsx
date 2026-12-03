@@ -115,16 +115,16 @@ export function ShareHoldingReport() {
     keys.length > 0 &&
     Number.isFinite(companyId)
 
-  function buildRequest(page: number): ShareHoldingRequest | null {
+  function buildRequest(page: number, forExport = false): ShareHoldingRequest | null {
     setError(null)
     if (!canApply) {
       setError("Choose at least one date, category and column.")
       return null
     }
 
-    // The folio dialog looks up by PAN, so it is always requested even
-    // when it is not one of the chosen columns.
-    const requestKeys = keys.includes("pan1") ? keys : [...keys, "pan1"]
+    // The folio dialog looks up by PAN, so it is always requested for table view even
+    // when it is not one of the chosen columns. For exports, use exact chosen keys.
+    const requestKeys = forExport ? keys : keys.includes("pan1") ? keys : [...keys, "pan1"]
 
     return {
       companyId,
@@ -146,7 +146,7 @@ export function ShareHoldingReport() {
   }
 
   function runDownload(kind: "excel" | "pdf") {
-    const request = buildRequest(1)
+    const request = buildRequest(1, true)
     if (!request) return
 
     const mutation = kind === "excel" ? excel : pdf

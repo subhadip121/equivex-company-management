@@ -41,12 +41,26 @@ const AUTH_FAILURE_PHRASES = [
   "signature has expired",
 ]
 
+function extractErrorMessage(body: unknown, fallback: string): string {
+  if (!body || typeof body !== "object") return fallback
+  const details = body as Record<string, unknown>
+  for (const key of ["error", "message", "detail"]) {
+    const val = details[key]
+    if (typeof val === "string" && val.trim()) return val.trim()
+  }
+  for (const val of Object.values(details)) {
+    if (typeof val === "string" && val.trim()) return val.trim()
+    if (Array.isArray(val) && val.length > 0 && typeof val[0] === "string") return val[0].trim()
+  }
+  return fallback
+}
+
 function isAuthFailure(status: number, body: unknown) {
   if (status === 401) return true
   if (status !== 403) return false
 
-  const detail = (body ?? {}) as { detail?: unknown; message?: unknown }
-  const text = `${detail.detail ?? ""} ${detail.message ?? ""}`.toLowerCase()
+  const detail = (body ?? {}) as { detail?: unknown; message?: unknown; error?: unknown }
+  const text = `${detail.detail ?? ""} ${detail.message ?? ""} ${detail.error ?? ""}`.toLowerCase()
   if (!text.trim()) return false
   return AUTH_FAILURE_PHRASES.some((phrase) => text.includes(phrase))
 }
@@ -92,15 +106,13 @@ export async function http<T>(path: string, init?: RequestInit): Promise<T> {
   }
 
   if (!response.ok) {
-    let message = response.statusText || "Request failed."
     let details: unknown
     try {
       details = await response.json()
-      const body = (details ?? {}) as { message?: string; detail?: string }
-      message = body.message ?? body.detail ?? message
     } catch {
-      // response had no JSON body; keep the status text
+      // response had no JSON body; details remain undefined
     }
+    const message = extractErrorMessage(details, response.statusText || "Request failed.")
     reportSessionExpiry(response.status, details)
     throw new ApiError(message, response.status, details)
   }
@@ -155,15 +167,9 @@ export function upload<T>(
         return
       }
 
-      const parsed = (body ?? {}) as { message?: string; detail?: string }
+      const message = extractErrorMessage(body, request.statusText)
       reportSessionExpiry(request.status, body)
-      reject(
-        new ApiError(
-          parsed.message ?? parsed.detail ?? request.statusText,
-          request.status,
-          body,
-        ),
-      )
+      reject(new ApiError(message, request.status, body))
     }
 
     request.onerror = () =>
@@ -187,7 +193,7 @@ function filenameFrom(header: string | null) {
     }
   }
   const plain = /filename="?([^";]+)"?/i.exec(header)
-  return plain?.[1]?.trim() ?? null
+  return plain?.[1]?.replace(/["']/g, "").trim() ?? null
 }
 
 /**
@@ -222,15 +228,13 @@ export async function download(
   }
 
   if (!response.ok) {
-    let message = response.statusText || "Download failed."
     let details: unknown
     try {
       details = await response.json()
-      const body = (details ?? {}) as { message?: string; detail?: string }
-      message = body.message ?? body.detail ?? message
     } catch {
-      // not a JSON error body; keep the status text
+      // not a JSON error body; details remain undefined
     }
+    const message = extractErrorMessage(details, response.statusText || "Download failed.")
     reportSessionExpiry(response.status, details)
     throw new ApiError(message, response.status, details)
   }
